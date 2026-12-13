@@ -946,7 +946,7 @@ function printReport(){
   const kps = [
     ['', 'الموظفون', A.n, `منهم ${A.full} شهر كامل`],
     ['g', 'نسبة الحضور', A.rate + '%', delta(A.rate, prev && prev.A.rate, false, v => v + '%')],
-    ['r', 'أيام الغياب', A.abShow, delta(A.abShow, prev && prev.A.abShow, true)],
+    ['r', 'أيام الغياب', A.abShow, (() => { const pa = vr.filter(r => r.tot.partial).reduce((s, r) => s + r.tot.abShow, 0); return pa ? `منها ${pa} لشهر غير كامل` : delta(A.abShow, prev && prev.A.abShow, true); })()],
     ['a', 'ناقص بيانات', A.inc, A.inc ? 'تحتاج تصحيح في الشيت' : 'لا يوجد'],
     ['n', 'إضافي الساعات', `${num(A.otAll / 60)} س`, `= ${num(A.otAllDays)} يوم`],
     ['n', 'إضافي الجمع', `${A.friWork} جمعة`, `= ${num(A.friDays)} يوم`],
