@@ -292,6 +292,7 @@ tr.nr td.nt.st{color:#9aa4b0;font-size:8.2pt}
 tr.fr td.dt{color:var(--red)}
 
 .sum .x b{font-size:11.5pt;white-space:nowrap}
+.sum .u{border-top-color:#9aa5b1;background:#f6f7f9}.sum .u b{color:#5b6573}
 
 @page{size:A4;margin:0}
 @page land{size:A4 landscape;margin:0}
@@ -553,7 +554,7 @@ function workDay(co){
 }
 function compute(emp, p, co){
   co = co || (cur && cur.co); const R = ruleOf(co), W = workDay(co);
-  const days=[]; const tot={period:0, work:0, att:0, ab:0, inc:0, fri:0, friWork:0, friOk:0, mins:0, ot:0, otFri:0, late:0, due:0};
+  const days=[]; const tot={period:0, work:0, att:0, ab:0, inc:0, fri:0, friWork:0, friOk:0, otSkip:0, mins:0, ot:0, otFri:0, late:0, due:0};
   for(let d=new Date(p.start); d<=p.end; d.setDate(d.getDate()+1)){
     const dd=new Date(d), r=emp.byDay.get(dkey(dd)), fri=dd.getDay()===5;
     const row={d:dd, fri, r, type:'', mins:null, ot:0, late:0, otSkip:0};
@@ -566,6 +567,8 @@ function compute(emp, p, co){
       let ot = R.start ? Math.max(0, endAbs - W.e) : Math.max(0, m - W.len);
       if(ot && R.otNote && !R.otNote.test(r.note || '')){ row.otSkip = ot; ot = 0; }
       if(R.otRound) ot = Math.floor(ot / R.otRound) * R.otRound;
+      if(row.otSkip && R.otRound) row.otSkip = Math.floor(row.otSkip / R.otRound) * R.otRound;
+      tot.otSkip += row.otSkip;
       row.type='ok'; row.mins=m; row.ot=ot; row.late=Math.max(0, r.s - W.s);
       tot.att++; tot.mins+=m; tot.ot+=ot; tot.late+=row.late; if(fri) tot.otFri+=ot;
       if(fri){ tot.friWork++; tot.friOk++; row.friWork = true; }
@@ -583,6 +586,7 @@ function compute(emp, p, co){
   tot.otHrDays = R.otDayHours ? r2(tot.ot / 60 * (R.otFactor || 1) / R.otDayHours) : 0;
   tot.friDays = r2(tot.friWork * (R.friFactor || 0));
   tot.otDays = r2(tot.otHrDays + tot.friDays);
+  tot.otSkipDays = R.otDayHours ? r2(tot.otSkip / 60 * (R.otFactor || 1) / R.otDayHours) : 0;
   return {days, tot};
 }
 
@@ -636,6 +640,7 @@ function cardHTML(data, item, p, idx){
     if(tot.inc) t.push([.9, `<div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>`]);
     if(tot.ot) t.push([1.6, `<div class="n x"><label>إضافي الساعات</label><b>${num(tot.ot/60)} ساعة = ${num(tot.otHrDays)} يوم</b></div>`]);
     if(tot.friWork) t.push([1.5, `<div class="n x"><label>إضافي الجمع</label><b>${tot.friWork} جمعة = ${num(tot.friDays)} يوم</b></div>`]);
+    if(R.otNote && tot.otSkip) t.push([1.6, `<div class="x u"><label>إضافي غير معتمد</label><b>${num(tot.otSkip/60)} ساعة = ${num(tot.otSkipDays)} يوم</b></div>`]);
     if(tot.otDays) t.push([1.2, `<div class="n"><label>إجمالي الإضافي</label><b>${num(tot.otDays)} يوم</b></div>`]);
     return `<div class="sum" style="grid-template-columns:${t.map(x => x[0] + 'fr').join(' ')}${t.length < 4 ? ' ' + Array(4 - t.length).fill('1fr').join(' ') : ''}">${t.map(x => x[1]).join('')}</div>`;
   })()}
