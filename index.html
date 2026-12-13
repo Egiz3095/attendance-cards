@@ -629,14 +629,16 @@ function cardHTML(data, item, p, idx){
     <tbody>${rows}</tbody>
     <tfoot><tr><td colspan="4" class="lbl">الإجمالي</td><td>${hm(tot.mins)}</td><td>${hm(tot.ot)}</td><td></td></tr></tfoot>
   </table></div>
-  <div class="sum" style="grid-template-columns:1fr 1fr .9fr 1.6fr 1.5fr 1.2fr">
-    <div class="g"><label>أيام الحضور</label><b>${tot.full?'شهر كامل':tot.attW}</b></div>
-    <div class="r"><label>أيام الغياب</label><b>${tot.ab}</b></div>
-    <div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>
-    <div class="n x"><label>إضافي الساعات</label><b>${num(tot.ot/60)} ساعة = ${num(tot.otHrDays)} يوم</b></div>
-    <div class="n x"><label>إضافي الجمع</label><b>${tot.friWork} جمعة = ${num(tot.friDays)} يوم</b></div>
-    <div class="n"><label>إجمالي الإضافي</label><b>${num(tot.otDays)} يوم</b></div>
-  </div>
+  ${(() => {
+    /* المربعات اللي ناتجها صفر ما بتظهرش */
+    const t = [[1, `<div class="g"><label>أيام الحضور</label><b>${tot.full?'شهر كامل':tot.attW}</b></div>`]];
+    if(tot.ab) t.push([1, `<div class="r"><label>أيام الغياب</label><b>${tot.ab}</b></div>`]);
+    if(tot.inc) t.push([.9, `<div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>`]);
+    if(tot.ot) t.push([1.6, `<div class="n x"><label>إضافي الساعات</label><b>${num(tot.ot/60)} ساعة = ${num(tot.otHrDays)} يوم</b></div>`]);
+    if(tot.friWork) t.push([1.5, `<div class="n x"><label>إضافي الجمع</label><b>${tot.friWork} جمعة = ${num(tot.friDays)} يوم</b></div>`]);
+    if(tot.otDays) t.push([1.2, `<div class="n"><label>إجمالي الإضافي</label><b>${num(tot.otDays)} يوم</b></div>`]);
+    return `<div class="sum" style="grid-template-columns:${t.map(x => x[0] + 'fr').join(' ')}${t.length < 4 ? ' ' + Array(4 - t.length).fill('1fr').join(' ') : ''}">${t.map(x => x[1]).join('')}</div>`;
+  })()}
   <div class="sig">
     <div><div class="ln"></div><b>توقيع الموظف</b></div>
     <div><div class="ln"></div><b>المشرف المباشر</b></div>
