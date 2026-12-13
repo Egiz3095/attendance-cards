@@ -397,9 +397,9 @@ tr.fr td.dt{color:var(--red)}
     <div class="hours"><div class="fld"><label for="ws">بداية الدوام</label><input id="ws" type="time" value="08:00"></div><div class="fld"><label for="we">نهاية الدوام</label><input id="we" type="time" value="16:00"></div></div>
     <p class="hint" style="margin-bottom:22px">ما زاد عن ساعات الدوام الرسمي يُحتسب إضافي، والحضور بعد بدايته يُكتب تأخير في ملاحظات الكرت.</p>
     <h4>قاعدة عامة</h4>
-    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب. يوم الجمعة الذي يظهر فيه عمل يُحتسب إضافي يومًا ونصفًا. إجمالي الإضافي يوم = (ساعات الإضافي × 1.5) ÷ 10 + عدد الجمع × 1.5.</p>
+    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب.</p>
     <h4>قواعد شركة زحل</h4>
-    <p class="hint" style="margin-bottom:22px">الدوام من 8:00 ص إلى 4:00 م. الإضافي يُحتسب بعد 4:00 م بأنصاف الساعات، ولا يُحتسب إلا إذا كُتب في الملاحظات «إضافي - إنتاج أكثر من 200 م».</p>
+    <p class="hint" style="margin-bottom:22px">الدوام من 8:00 ص إلى 4:00 م. الإضافي يُحتسب بعد 4:00 م بأنصاف الساعات، ولا يُحتسب إلا إذا كُتب في الملاحظات «إضافي - إنتاج أكثر من 200 م». الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا حتى 4:00 م، وما بعدها إضافي عادي. إجمالي الإضافي يوم = ساعات الإضافي × 1.5 ÷ 10 + عدد الجمع × 1.5.</p>
     <h4>الجهات والشعارات</h4>
     <div id="coset"></div>
     <p class="hint">الشعارات الافتراضية في مجلد <code>logos</code> على GitHub. الشعار أو الاسم المرفوع هنا يُحفظ في هذا المتصفح فقط.</p>
@@ -539,8 +539,7 @@ function employeesIn(data, p){
 const RULES = {
   zahal: {start:'08:00', end:'16:00', otNote:/أكثر\s*من\s*200/, otNoteTxt:'إضافي - إنتاج أكثر من 200 م', otRound:30, friFactor:1.5, otDayHours:10, otFactor:1.5},
 };
-/* قاعدة عامة لكل الجهات: يوم الجمعة الذي يظهر فيه عمل يُحتسب يومًا ونصفًا */
-const DEFAULT_RULE = {friFactor:1.5, otDayHours:10, otFactor:1.5};
+const DEFAULT_RULE = {};
 const ruleOf = co => Object.assign({}, DEFAULT_RULE, (co && RULES[co.key]) || {});
 function workDay(co){
   const R = ruleOf(co || (cur && cur.co));
@@ -574,8 +573,8 @@ function compute(emp, p, co){
   tot.attW = tot.att - tot.friOk;                 /* حضور أيام العمل بدون الجمع */
   tot.full = tot.work > 0 && tot.attW === tot.work; /* حضر كل أيام العمل: شهر كامل بدون غياب */
   tot.due = tot.attW + tot.friWork * (R.friFactor || 1);
-  /* إجمالي الإضافي بالأيام = (ساعات الإضافي في غير الجمعة × 1.5 + ساعات إضافي الجمعة) ÷ 10 + أيام الجمعة × 1.5 */
-  tot.otDays = Math.round((((tot.ot - tot.otFri) * (R.otFactor || 1) + tot.otFri) / 60 / (R.otDayHours || 10) + tot.friWork * (R.friFactor || 1)) * 100) / 100;
+  /* إجمالي الإضافي بالأيام = ساعات الإضافي (ومنها ما بعد 4 م يوم الجمعة) × 1.5 ÷ 10 + أيام الجمعة × 1.5 */
+  tot.otDays = R.otDayHours ? Math.round((tot.ot * (R.otFactor || 1) / 60 / R.otDayHours + tot.friWork * (R.friFactor || 0)) * 100) / 100 : 0;
   return {days, tot};
 }
 
@@ -594,7 +593,7 @@ function cardHTML(data, item, p, idx){
     let note = x.r && x.r.note ? esc(x.r.note) : '';
     if(x.late) note = (note ? note+' · ' : '') + 'تأخير '+x.late+' د';
     if(x.otSkip) note = (note ? note+' · ' : '') + 'إضافي غير معتمد';
-    if(x.friWork) note = (note ? note+' · ' : '') + 'عمل يوم الجمعة = يوم ونصف إضافي';
+    if(x.friWork && ruleOf(co).friFactor) note = (note ? note+' · ' : '') + 'الجمعة حتى 4 م = يوم ونصف';
     if(x.type==='fri') return `<tr class="fr">${dc}<td class="dy"><span class="pill">الجمعة</span></td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="nt off">إجازة أسبوعية${note?' · '+note:''}</td></tr>`;
     const dy = `<td class="dy">${DAYS[d.getDay()]}</td>`;
     if(x.type==='ok') return `<tr${x.fri?' class="fr"':''}>${dc}${dy}<td class="tin">${clock(x.r.s)}</td><td class="tout">${clock(x.r.e)}</td><td class="hrs">${hm(x.mins)}</td><td class="ot">${x.ot?hm(x.ot):''}</td><td class="nt">${note}</td></tr>`;
@@ -622,13 +621,13 @@ function cardHTML(data, item, p, idx){
     <tbody>${rows}</tbody>
     <tfoot><tr><td colspan="4" class="lbl">الإجمالي</td><td>${hm(tot.mins)}</td><td>${hm(tot.ot)}</td><td></td></tr></tfoot>
   </table></div>
-  <div class="sum" style="grid-template-columns:repeat(6,1fr)">
+  <div class="sum" style="grid-template-columns:repeat(${R.otDayHours?6:4},1fr)">
     <div class="g"><label>أيام الحضور</label><b>${tot.full?'شهر كامل':tot.attW}</b></div>
     <div class="r"><label>أيام الغياب</label><b>${tot.ab}</b></div>
     <div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>
     <div class="n"><label>الإضافي ساعات</label><b>${hm(tot.ot)}</b></div>
-    <div class="n"><label>الإضافي جمع</label><b>${tot.friWork}</b></div>
-    <div class="n"><label>إجمالي الإضافي يوم</label><b><bdi dir="ltr">${tot.otDays}</bdi></b></div>
+    ${R.otDayHours?`<div class="n"><label>الإضافي جمع</label><b>${tot.friWork}</b></div>
+    <div class="n"><label>إجمالي الإضافي يوم</label><b><bdi dir="ltr">${tot.otDays}</bdi></b></div>`:''}
   </div>
   <div class="sig">
     <div><div class="ln"></div><b>توقيع الموظف</b></div>
