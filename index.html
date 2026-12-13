@@ -397,7 +397,7 @@ tr.fr td.dt{color:var(--red)}
     <div class="hours"><div class="fld"><label for="ws">بداية الدوام</label><input id="ws" type="time" value="08:00"></div><div class="fld"><label for="we">نهاية الدوام</label><input id="we" type="time" value="16:00"></div></div>
     <p class="hint" style="margin-bottom:22px">ما زاد عن ساعات الدوام الرسمي يُحتسب إضافي، والحضور بعد بدايته يُكتب تأخير في ملاحظات الكرت.</p>
     <h4>قاعدة عامة</h4>
-    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب.</p>
+    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب. الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا في كل الجهات، وما زاد عن ساعات الدوام يُحتسب إضافي.</p>
     <h4>قواعد شركة زحل</h4>
     <p class="hint" style="margin-bottom:22px">الدوام من 8:00 ص إلى 4:00 م. الإضافي يُحتسب بعد 4:00 م بأنصاف الساعات، ولا يُحتسب إلا إذا كُتب في الملاحظات «إضافي - إنتاج أكثر من 200 م». الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا حتى 4:00 م، وما بعدها إضافي عادي. إجمالي الإضافي يوم = ساعات الإضافي × 1.5 ÷ 10 + عدد الجمع × 1.5.</p>
     <h4>الجهات والشعارات</h4>
@@ -539,7 +539,8 @@ function employeesIn(data, p){
 const RULES = {
   zahal: {start:'08:00', end:'16:00', otNote:/أكثر\s*من\s*200/, otNoteTxt:'إضافي - إنتاج أكثر من 200 م', otRound:30, friFactor:1.5, otDayHours:10, otFactor:1.5},
 };
-const DEFAULT_RULE = {};
+/* باقي الجهات: الجمعة التي يظهر فيها عمل يوم ونصف، والإضافي العادي = ما زاد عن ساعات الدوام الرسمي */
+const DEFAULT_RULE = {friFactor:1.5};
 const ruleOf = co => Object.assign({}, DEFAULT_RULE, (co && RULES[co.key]) || {});
 function workDay(co){
   const R = ruleOf(co || (cur && cur.co));
@@ -558,7 +559,8 @@ function compute(emp, p, co){
     if(hasS && hasE){
       let m = r.e - r.s; if(m<=0) m+=1440;
       const endAbs = r.s + m;                       /* نهاية الدوام الفعلية بالدقائق */
-      let ot = Math.max(0, endAbs - W.e);           /* الإضافي يبدأ بعد نهاية الدوام الرسمي */
+      /* زحل: بعد 4 م حسب وقت الانصراف. باقي الجهات: ما زاد عن ساعات الدوام (يصلح للورديات الليلية) */
+      let ot = R.start ? Math.max(0, endAbs - W.e) : Math.max(0, m - W.len);
       if(ot && R.otNote && !R.otNote.test(r.note || '')){ row.otSkip = ot; ot = 0; }
       if(R.otRound) ot = Math.floor(ot / R.otRound) * R.otRound;
       row.type='ok'; row.mins=m; row.ot=ot; row.late=Math.max(0, r.s - W.s);
@@ -621,13 +623,13 @@ function cardHTML(data, item, p, idx){
     <tbody>${rows}</tbody>
     <tfoot><tr><td colspan="4" class="lbl">الإجمالي</td><td>${hm(tot.mins)}</td><td>${hm(tot.ot)}</td><td></td></tr></tfoot>
   </table></div>
-  <div class="sum" style="grid-template-columns:repeat(${R.otDayHours?6:4},1fr)">
+  <div class="sum" style="grid-template-columns:repeat(${4+(R.friFactor?1:0)+(R.otDayHours?1:0)},1fr)">
     <div class="g"><label>أيام الحضور</label><b>${tot.full?'شهر كامل':tot.attW}</b></div>
     <div class="r"><label>أيام الغياب</label><b>${tot.ab}</b></div>
     <div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>
     <div class="n"><label>الإضافي ساعات</label><b>${hm(tot.ot)}</b></div>
-    ${R.otDayHours?`<div class="n"><label>الإضافي جمع</label><b>${tot.friWork}</b></div>
-    <div class="n"><label>إجمالي الإضافي يوم</label><b><bdi dir="ltr">${tot.otDays}</bdi></b></div>`:''}
+    ${R.friFactor?`<div class="n"><label>الإضافي جمع</label><b>${tot.friWork}</b></div>`:''}
+    ${R.otDayHours?`<div class="n"><label>إجمالي الإضافي يوم</label><b><bdi dir="ltr">${tot.otDays}</bdi></b></div>`:''}
   </div>
   <div class="sig">
     <div><div class="ln"></div><b>توقيع الموظف</b></div>
