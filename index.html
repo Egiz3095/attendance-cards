@@ -366,6 +366,8 @@ tr.fr td.dt{color:var(--red)}
 .sum+.sum{margin-top:6px}
 .page.tight td.nt{font-size:7pt;line-height:1.15}
 .page.tight tbody td{font-size:8.8pt}
+.sum .lt{border-top-color:#b7791f;background:#fdf8ee}.sum .lt b{color:#946312}
+.sum label .ln{font-size:6.6pt;color:#9a6a12}
 
 @page{size:A4;margin:0}
 @page land{size:A4 landscape;margin:0}
@@ -473,7 +475,7 @@ tr.fr td.dt{color:var(--red)}
     <div class="hours"><div class="fld"><label for="ws">بداية الدوام</label><input id="ws" type="time" value="08:00"></div><div class="fld"><label for="we">نهاية الدوام</label><input id="we" type="time" value="16:00"></div></div>
     <p class="hint" style="margin-bottom:22px">ما زاد عن ساعات الدوام الرسمي يُحتسب إضافي، والحضور بعد بدايته يُكتب تأخير في ملاحظات الكرت.</p>
     <h4>قاعدة عامة</h4>
-    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب، حتى لو اشتغل جمع (تُحتسب إضافي). إذا وُجد غياب: أيام الحضور = 30 - أيام الغياب، والجمعة تُحتسب غياب إذا جاءت وسط أيام الغياب أو آخرها. الموظف الذي بدأ أو انتهى دوامه داخل الفترة تُحتسب الجمع داخل مدة دوامه ضمن الحضور، والغياب = 30 - أيام الحضور. الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا في كل الجهات، وما زاد عن ساعات الدوام يُحتسب إضافي. إضافي الساعات بالأيام = الساعات × 1.5 ÷ 10، وإضافي الجمع = عدد الجمع × 1.5 يوم.</p>
+    <p class="hint" style="margin-bottom:22px">إذا حضر الموظف كل أيام العمل (بدون الجمع) يظهر حضوره «شهر كامل» بدون غياب، حتى لو اشتغل جمع (تُحتسب إضافي). التأخير (لمن بدأ بعد بداية الدوام ولم يكمّل ساعاته) يُخصم من ساعات الإضافي، وما لا يغطيه الإضافي يظهر في مربع «التأخير» بالساعات والأيام. إذا وُجد غياب: أيام الحضور = 30 - أيام الغياب، والجمعة تُحتسب غياب إذا جاءت وسط أيام الغياب أو آخرها. الموظف الذي بدأ أو انتهى دوامه داخل الفترة تُحتسب الجمع داخل مدة دوامه ضمن الحضور، والغياب = 30 - أيام الحضور. الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا في كل الجهات، وما زاد عن ساعات الدوام يُحتسب إضافي. إضافي الساعات بالأيام = الساعات × 1.5 ÷ 10، وإضافي الجمع = عدد الجمع × 1.5 يوم.</p>
     <h4>قواعد شركة زحل</h4>
     <p class="hint" style="margin-bottom:22px">الدوام من 8:00 ص إلى 4:00 م. الإضافي يُحتسب بعد 4:00 م بأنصاف الساعات، ولا يُحتسب إلا إذا كُتب في الملاحظات «إضافي - إنتاج أكثر من 200 م». الجمعة التي يظهر فيها عمل تُحتسب يومًا ونصفًا حتى 4:00 م، وما بعدها إضافي عادي.</p>
     <h4>الجهات والشعارات</h4>
@@ -644,7 +646,7 @@ function compute(emp, p, co){
       if(R.otRound) ot = Math.floor(ot / R.otRound) * R.otRound;
       if(row.otSkip && R.otRound) row.otSkip = Math.floor(row.otSkip / R.otRound) * R.otRound;
       tot.otSkip += row.otSkip;
-      row.type='ok'; row.mins=m; row.ot=ot; row.late=dayShift ? Math.max(0, r.s - W.s) : 0;
+      row.type='ok'; row.mins=m; row.ot=ot; row.late=(dayShift && r.s > W.s && m < W.len) ? Math.min(r.s - W.s, W.len - m) : 0;   /* تأخير فعلي: بدأ متأخر وما كمّلش ساعات الدوام */
       tot.att++; tot.mins+=m; tot.ot+=ot; tot.late+=row.late; if(fri) tot.otFri+=ot;
       if(fri){ tot.friWork++; tot.friOk++; row.friWork = true; }
     } else if(hasS || hasE){ row.type='inc'; tot.inc++; if(fri){ tot.friWork++; row.friWork = true; } }
@@ -676,6 +678,11 @@ function compute(emp, p, co){
   }
   /* إضافي الساعات بالأيام = الساعات × 1.5 ÷ 10، وإضافي الجمع = عدد الجمع × 1.5 */
   const r2 = v => Math.round(v * 100) / 100;
+  /* التأخير بيتخصم من ساعات الإضافي، واللي ما يغطيهوش الإضافي بيظهر في مربع التأخير */
+  tot.lateUsed = Math.min(tot.late, tot.ot);
+  tot.ot -= tot.lateUsed;
+  tot.lateLeft = tot.late - tot.lateUsed;
+  tot.lateLeftDays = r2(tot.lateLeft / 60 / W.len * 60);
   tot.otHrDays = R.otDayHours ? r2(tot.ot / 60 * (R.otFactor || 1) / R.otDayHours) : 0;
   tot.friDays = r2(tot.friWork * (R.friFactor || 0));
   /* كل الإضافي (معتمد + غير معتمد في زحل) */
@@ -737,8 +744,9 @@ function cardHTML(data, item, p, idx){
     const t = [[1, `<div class="g"><label>أيام الحضور</label><b>${tot.attShow}</b></div>`]];
     if(tot.abShow) t.push([1, `<div class="r"><label>أيام الغياب</label><b>${tot.abShow}</b></div>`]);
     if(tot.inc) t.push([.9, `<div class="a"><label>ناقص بيانات</label><b>${tot.inc}</b></div>`]);
-    if(tot.otAll) t.push([1.6, `<div class="n x"><label>إضافي الساعات</label><b>${num(tot.otAll/60)} ساعة = ${num(tot.otAllDays)} يوم</b></div>`]);
+    if(tot.otAll) t.push([1.6, `<div class="n x"><label>إضافي الساعات${tot.lateUsed ? ` <span class="ln">بعد خصم تأخير ${num(tot.lateUsed/60)} س</span>` : ''}</label><b>${num(tot.otAll/60)} ساعة = ${num(tot.otAllDays)} يوم</b></div>`]);
     if(tot.friWork) t.push([1.5, `<div class="n x"><label>إضافي الجمع</label><b>${tot.friWork} جمعة = ${num(tot.friDays)} يوم</b></div>`]);
+    if(tot.lateLeft) t.push([1.6, `<div class="x lt"><label>التأخير</label><b>${num(tot.lateLeft/60)} ساعة = ${num(tot.lateLeftDays)} يوم</b></div>`]);
     if(tot.otDays) t.push([1.2, `<div class="n"><label>إجمالي الإضافي</label><b>${num(tot.otDays)} يوم</b></div>`]);
     if(R.otNote && tot.otSkip) t.push([1.6, `<div class="x u"><label>إضافي غير معتمد</label><b>${num(tot.otSkip/60)} ساعة = ${num(tot.otSkipDays)} يوم</b></div>`]);
     if(R.otNote && tot.ot) t.push([1.6, `<div class="x ap"><label>إضافي معتمد</label><b>${num(tot.ot/60)} ساعة = ${num(tot.otHrDays)} يوم</b></div>`]);
@@ -967,9 +975,9 @@ function printCards(list){
 }
 /* ================= تقرير الجهة ================= */
 function aggregate(list){
-  const A = {n:list.length, full:0, attW:0, ab:0, abShow:0, inc:0, work:0, otAll:0, otAllDays:0, ot:0, otHrDays:0, otSkip:0, otSkipDays:0, friWork:0, friDays:0, otDays:0};
+  const A = {n:list.length, full:0, attW:0, ab:0, abShow:0, inc:0, work:0, otAll:0, otAllDays:0, ot:0, otHrDays:0, otSkip:0, otSkipDays:0, friWork:0, friDays:0, otDays:0, late:0, lateUsed:0, lateLeft:0, lateLeftDays:0};
   for(const r of list){ if(r.tot.full) A.full++; for(const k in A) if(k !== 'n' && k !== 'full' && typeof r.tot[k] === 'number') A[k] += r.tot[k]; }
-  for(const k of ['otAllDays','otHrDays','otSkipDays','friDays','otDays']) A[k] = Math.round(A[k] * 100) / 100;
+  for(const k of ['otAllDays','otHrDays','otSkipDays','friDays','otDays','lateLeftDays']) A[k] = Math.round(A[k] * 100) / 100;
   A.rate = (A.attW + A.ab + A.inc) ? Math.round(A.attW / (A.attW + A.ab + A.inc) * 1000) / 10 : 0;
   return A;
 }
@@ -1060,9 +1068,10 @@ function buildReport(){
   const list = vr.slice().sort((a, b) => (a.info.job || 'ي').localeCompare(b.info.job || 'ي', 'ar') || a.info.name.localeCompare(b.info.name, 'ar'));
   const cellD = (mins, days) => mins ? `${num(days)} يوم<span class="dv">${num(mins / 60)} ساعة</span>` : '';
   const pill = f => `<span class="pill p-${f}">${FLAG_TXT[f]}</span>`;
-  const th = `<thead><tr><th>م</th><th class="l">الموظف</th><th>رقم الهوية</th><th>الحضور</th><th>الغياب</th><th>ناقص</th><th>إضافي الساعات</th><th>إضافي الجمع</th>${Z ? '<th>معتمد</th><th>غير معتمد</th>' : ''}<th>إجمالي الإضافي</th><th>الحالة</th></tr></thead>`;
-  const trs = list.map((r, i) => { const t = r.tot; return `<tr><td>${i + 1}</td><td class="l nm">${esc(r.info.name)}<small>${esc(r.info.job) || 'بدون مهنة'}</small></td><td>${esc(r.info.id)}</td><td class="g">${t.attShow}</td><td class="${t.abShow ? 'r' : ''}">${t.abShow || ''}</td><td class="${t.inc ? 'a' : ''}">${t.inc || ''}</td><td>${cellD(t.otAll, t.otAllDays)}</td><td>${t.friWork ? `${num(t.friDays)} يوم<span class="dv">${t.friWork} جمعة</span>` : ''}</td>${Z ? `<td class="ap">${cellD(t.ot, t.otHrDays)}</td><td class="u">${cellD(t.otSkip, t.otSkipDays)}</td>` : ''}<td class="n">${t.otDays ? num(t.otDays) + ' يوم' : ''}</td><td>${pill(r.flag)}</td></tr>`; });
-  const tf = `<tfoot><tr><td></td><td class="l">الإجمالي، ${A.n} موظف</td><td></td><td>${A.full} كامل</td><td>${A.abShow || ''}</td><td>${A.inc || ''}</td><td>${cellD(A.otAll, A.otAllDays)}</td><td>${A.friWork ? `${num(A.friDays)} يوم<span class="dv">${A.friWork} جمعة</span>` : ''}</td>${Z ? `<td>${cellD(A.ot, A.otHrDays)}</td><td>${cellD(A.otSkip, A.otSkipDays)}</td>` : ''}<td>${num(A.otDays)} يوم</td><td></td></tr></tfoot>`;
+  const L = list.some(r => r.tot.lateLeft);
+  const th = `<thead><tr><th>م</th><th class="l">الموظف</th><th>رقم الهوية</th><th>الحضور</th><th>الغياب</th><th>ناقص</th><th>إضافي الساعات</th><th>إضافي الجمع</th>${Z ? '<th>معتمد</th><th>غير معتمد</th>' : ''}<th>إجمالي الإضافي</th>${L ? '<th>التأخير</th>' : ''}<th>الحالة</th></tr></thead>`;
+  const trs = list.map((r, i) => { const t = r.tot; return `<tr><td>${i + 1}</td><td class="l nm">${esc(r.info.name)}<small>${esc(r.info.job) || 'بدون مهنة'}</small></td><td>${esc(r.info.id)}</td><td class="g">${t.attShow}</td><td class="${t.abShow ? 'r' : ''}">${t.abShow || ''}</td><td class="${t.inc ? 'a' : ''}">${t.inc || ''}</td><td>${cellD(t.otAll, t.otAllDays)}</td><td>${t.friWork ? `${num(t.friDays)} يوم<span class="dv">${t.friWork} جمعة</span>` : ''}</td>${Z ? `<td class="ap">${cellD(t.ot, t.otHrDays)}</td><td class="u">${cellD(t.otSkip, t.otSkipDays)}</td>` : ''}<td class="n">${t.otDays ? num(t.otDays) + ' يوم' : ''}</td>${L ? `<td class="a">${cellD(t.lateLeft, t.lateLeftDays)}</td>` : ''}<td>${pill(r.flag)}</td></tr>`; });
+  const tf = `<tfoot><tr><td></td><td class="l">الإجمالي، ${A.n} موظف</td><td></td><td>${A.full} كامل</td><td>${A.abShow || ''}</td><td>${A.inc || ''}</td><td>${cellD(A.otAll, A.otAllDays)}</td><td>${A.friWork ? `${num(A.friDays)} يوم<span class="dv">${A.friWork} جمعة</span>` : ''}</td>${Z ? `<td>${cellD(A.ot, A.otHrDays)}</td><td>${cellD(A.otSkip, A.otSkipDays)}</td>` : ''}<td>${num(A.otDays)} يوم</td>${L ? `<td>${cellD(A.lateLeft, A.lateLeftDays)}</td>` : ''}<td></td></tr></tfoot>`;
   const tPages = fitPages((sl, first, last) => `${head('دوام الموظفين')}<h2>جدول الموظفين <small>مرتب حسب المهنة ثم الاسم</small></h2><table class="tb">${th}<tbody>${sl.join('')}</tbody>${last ? tf : ''}</table>`, trs);
   pages.push(...tPages);
 
@@ -1074,14 +1083,15 @@ function buildReport(){
     const inc = r.days.filter(x => x.type === 'inc').map(x => `${dd(x.d)} ${x.r.s == null ? 'بدون حضور' : 'بدون انصراف'}`);
     const sk = Z ? r.days.filter(x => x.otSkip).map(x => `${dd(x.d)} ${num(x.otSkip / 60)} س`) : [];
     const lg = r.days.filter(x => x.long).map(x => `${dd(x.d)} ${num(x.mins / 60)} س`);
+    const lt = r.days.filter(x => x.late).map(x => `${dd(x.d)} ${x.late} د`);
     const data = [!r.info.job && 'المهنة غير مسجلة', !r.info.id && 'رقم الهوية غير مسجل'].filter(Boolean);
     const part = r.tot.partial ? [`شهر غير كامل، دوامه ${r.tot.attShow} يوم`] : [];
-    if(ab.length || inc.length || sk.length || lg.length || data.length || part.length)
+    if(ab.length || inc.length || lt.length || sk.length || lg.length || data.length || part.length)
       ex.push(`<tr><td class="l nm">${esc(r.info.name)}<small>${esc(r.info.job) || 'بدون مهنة'}</small></td>
         <td>${part.length ? chips('l', part) : ''}${ab.length > 12 && !part.length ? chips('r', [`${ab.length} يوم غياب`]) : chips('r', part.length ? [] : ab)}</td>
-        <td>${chips('a', inc)}</td>${Z ? `<td>${sk.length ? `<div class="h">${num(r.tot.otSkip / 60)} ساعة في ${sk.length} يوم</div>${chips('u', sk)}` : ''}</td>` : `<td>${chips('l', lg)}</td>`}<td>${chips('l', data)}</td></tr>`);
+        <td>${chips('a', inc)}${lt.length ? `<div class="h" style="margin-top:3px">تأخير ${num(r.tot.late / 60)} س${r.tot.lateUsed ? `، خُصم ${num(r.tot.lateUsed / 60)} س من الإضافي` : ''}</div>${chips('a', lt)}` : ''}</td>${Z ? `<td>${sk.length ? `<div class="h">${num(r.tot.otSkip / 60)} ساعة في ${sk.length} يوم</div>${chips('u', sk)}` : ''}</td>` : `<td>${chips('l', lg)}</td>`}<td>${chips('l', data)}</td></tr>`);
   }
-  const exTh = `<thead><tr><th class="l" style="width:22%">الموظف</th><th style="width:22%">الغياب</th><th style="width:17%">سجلات ناقصة</th><th>${Z ? 'إضافي غير معتمد' : 'دوام أطول من 14 ساعة'}</th><th style="width:13%">بيانات ناقصة</th></tr></thead>`;
+  const exTh = `<thead><tr><th class="l" style="width:22%">الموظف</th><th style="width:22%">الغياب</th><th style="width:17%">سجلات ناقصة وتأخير</th><th>${Z ? 'إضافي غير معتمد' : 'دوام أطول من 14 ساعة'}</th><th style="width:13%">بيانات ناقصة</th></tr></thead>`;
   const intro = `<div class="intro">الحالات التالية تحتاج مراجعة قبل اعتماد الرواتب. صحّح ما يلزم في الشيت ثم أعد إصدار التقرير.${Z ? ' الإضافي غير المعتمد هو الوقت بعد 4:00 م في أيام لم يُكتب فيها «إضافي - إنتاج أكثر من 200 م».' : ' الدوام الأطول من 14 ساعة قد يكون صحيحًا أو خطأ في كتابة ص/م.'}</div>`;
   if(!ex.length) pages.push(`${head('الاستثناءات قبل الاعتماد')}<div class="intro">لا توجد استثناءات في هذه الفترة: لا غياب ولا سجلات ناقصة ولا بيانات ناقصة.</div>`);
   else pages.push(...fitPages((sl, first) => `${head('الاستثناءات قبل الاعتماد')}${first ? intro : ''}<table class="tb ex">${exTh}<tbody>${sl.join('')}</tbody></table>`, ex));
@@ -1106,8 +1116,8 @@ function buildReport(){
 function exportExcel(){
   const p = curPeriod(), cs = coSettings(cur.co), vr = visibleRows();
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['م','الاسم','رقم الهوية','المهنة','القسم','أيام العمل','الحضور','غياب','ناقص بيانات','إضافي الساعات','إضافي الساعات بالأيام','إضافي الجمع','إضافي الجمع بالأيام','إجمالي الإضافي يوم','التأخير بالدقائق','الحالة'];
-  const lines = [head.map(q).join(',')].concat(vr.map((r,i) => [i + 1, r.info.name, r.info.id ? '\t' + r.info.id : '', r.info.job, r.info.dept, r.tot.work, r.tot.attShow, r.tot.abShow, r.tot.inc, num(r.tot.ot/60), r.tot.otHrDays, r.tot.friWork, r.tot.friDays, r.tot.otDays, r.tot.late, FLAG_TXT[r.flag]].map(q).join(',')));
+  const head = ['م','الاسم','رقم الهوية','المهنة','القسم','أيام العمل','الحضور','غياب','ناقص بيانات','إضافي الساعات','إضافي الساعات بالأيام','إضافي الجمع','إضافي الجمع بالأيام','إجمالي الإضافي يوم','التأخير (ساعة)','مخصوم من الإضافي (ساعة)','التأخير المتبقي (يوم)','الحالة'];
+  const lines = [head.map(q).join(',')].concat(vr.map((r,i) => [i + 1, r.info.name, r.info.id ? '\t' + r.info.id : '', r.info.job, r.info.dept, r.tot.work, r.tot.attShow, r.tot.abShow, r.tot.inc, num(r.tot.ot/60), r.tot.otHrDays, r.tot.friWork, r.tot.friDays, r.tot.otDays, num(r.tot.late / 60), num(r.tot.lateUsed / 60), r.tot.lateLeftDays, FLAG_TXT[r.flag]].map(q).join(',')));
   const blob = new Blob(['﻿' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `ملخص دوام ${cs.name} - ${MONTHS[p.m]} ${p.y}.csv`; document.body.appendChild(a); a.click(); a.remove();
