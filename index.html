@@ -905,8 +905,12 @@ function fitPreview(){
 
 /* ---------- الطباعة والتصدير ---------- */
 function waitImgs(el){ return Promise.all([...el.querySelectorAll('img')].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; }))); }
+/* الموظف اللي اسمه موجود بدون أي دوام في الفترة ما بيطلعش في الطباعة */
+const hasDuty = r => (r.tot.att + r.tot.inc) > 0;
 function printCards(list){
-  if(!list.length) return toast('لا توجد كروت للطباعة');
+  const all = list.length; list = list.filter(hasDuty);
+  if(!list.length) return toast(all ? 'لا يوجد دوام مسجل لهذا الموظف في الفترة، فلا يوجد كرت للطباعة' : 'لا توجد كروت للطباعة');
+  if(all > list.length) toast(`تم استبعاد ${all - list.length} موظف بدون أي دوام من الطباعة`);
   const p = curPeriod();
   $('#print').innerHTML = list.map(r => cardHTML(cur, r, p, rows.indexOf(r))).join('');
   waitImgs($('#print')).then(() => window.print());
@@ -927,7 +931,7 @@ function prevRows(p){
 const hd = (mins, days) => mins ? `${num(mins / 60)} س = ${num(days)} ي` : '<span class="z">—</span>';
 
 function printReport(){
-  const p = curPeriod(), co = cur.co, cs = coSettings(co), R = ruleOf(co), Z = !!R.otNote, vr = visibleRows();
+  const p = curPeriod(), co = cur.co, cs = coSettings(co), R = ruleOf(co), Z = !!R.otNote, vr = visibleRows().filter(hasDuty);
   if(!vr.length) return toast('لا يوجد موظفون في التقرير');
   const A = aggregate(vr), prev = prevRows(p), today = new Date();
   const no = `RPT-${co.key.toUpperCase().slice(0,3)}-${String(p.y).slice(2)}${String(p.m + 1).padStart(2, '0')}`;
