@@ -919,6 +919,7 @@ function openPreview(key){
   if(!r) return;
   const p = curPeriod();
   $('#pvs').innerHTML = fitCards(cardHTML(cur, r, p, rows.indexOf(r)));
+  ensureFonts().then(() => { if(pvKey === key){ $('#pvs').innerHTML = fitCards(cardHTML(cur, r, p, rows.indexOf(r))); fitPreview(); } });
   $('#pvName').textContent = r.info.name;
   $('#pvSub').textContent = `${i + 1} من ${vr.length}، ${r.info.job || 'بدون مهنة'}`;
   $('#pvPrev').disabled = i <= 0; $('#pvNext').disabled = i >= vr.length - 1;
@@ -938,6 +939,8 @@ function fitPreview(){
 /* ---------- الطباعة والتصدير ---------- */
 function waitImgs(el){ return Promise.all([...el.querySelectorAll('img')].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; }))); }
 /* لو الملاحظات طويلة والكرت زاد عن صفحة: نصغّر ارتفاع الصفوف وخط الملاحظات لحد ما يدخل في صفحة واحدة */
+/* لازم خطوط الكرت تكون محمّلة قبل القياس، وإلا المقاسات تطلع غلط */
+const ensureFonts = () => document.fonts ? Promise.all(['400 10pt "Noto Sans Arabic"','600 10pt "Noto Sans Arabic"','700 10pt "Noto Sans Arabic"','700 10pt "Noto Kufi Arabic"','500 10pt "Noto Kufi Arabic"'].map(f => document.fonts.load(f, 'ابجد 123'))).catch(() => {}) : Promise.resolve();
 function fitCards(html){
   const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden';
   host.innerHTML = html; document.body.appendChild(host);
@@ -957,8 +960,10 @@ function printCards(list){
   if(!list.length) return toast(all ? 'لا يوجد دوام مسجل لهذا الموظف في الفترة، فلا يوجد كرت للطباعة' : 'لا توجد كروت للطباعة');
   if(all > list.length) toast(`تم استبعاد ${all - list.length} موظف بدون أي دوام من الطباعة`);
   const p = curPeriod();
-  $('#print').innerHTML = fitCards(list.map(r => cardHTML(cur, r, p, rows.indexOf(r))).join(''));
-  waitImgs($('#print')).then(() => window.print());
+  ensureFonts().then(() => {
+    $('#print').innerHTML = fitCards(list.map(r => cardHTML(cur, r, p, rows.indexOf(r))).join(''));
+    waitImgs($('#print')).then(() => window.print());
+  });
 }
 /* ================= تقرير الجهة ================= */
 function aggregate(list){
@@ -988,7 +993,8 @@ function fitPages(build, rows){
   host.remove(); return out;
 }
 
-function printReport(){
+function printReport(){ ensureFonts().then(buildReport); }
+function buildReport(){
   const p = curPeriod(), co = cur.co, cs = coSettings(co), R = ruleOf(co), Z = !!R.otNote, vr = visibleRows().filter(hasDuty);
   if(!vr.length) return toast('لا يوجد موظفون لهم دوام في هذه الفترة');
   const A = aggregate(vr), prev = prevRows(p), today = new Date();
