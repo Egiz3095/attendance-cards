@@ -1015,6 +1015,7 @@ function printReport(){
   /* توزيع الإضافي */
   const parts = Z ? [['#1e5c3a', 'إضافي معتمد', A.otHrDays, `${num(A.ot / 60)} س`], ['#c0392b', 'إضافي غير معتمد', A.otSkipDays, `${num(A.otSkip / 60)} س`], ['#2a4c8f', 'إضافي الجمع', A.friDays, `${A.friWork} جمعة`]]
                   : [['#1c3366', 'إضافي الساعات', A.otAllDays, `${num(A.otAll / 60)} س`], ['#2a8f8a', 'إضافي الجمع', A.friDays, `${A.friWork} جمعة`]];
+  for(let i = parts.length - 1; i >= 0; i--) if(!parts[i][2]) parts.splice(i, 1);
   const ptot = parts.reduce((s, x) => s + x[2], 0) || 1;
   const otBox = `<h2>توزيع الإضافي <small>بالأيام</small></h2>
     <div class="split">${parts.map(x => `<s style="width:${x[2] / ptot * 100}%;background:${x[0]}"></s>`).join('')}</div>
