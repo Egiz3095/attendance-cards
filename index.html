@@ -649,7 +649,7 @@ function compute(emp, p, co){
     let friAb = 0;
     days.forEach((x, i) => { if(x.type === 'fri' && i > 0 && days[i - 1].type === 'ab'){ x.friAb = true; friAb++; } });
     tot.friAb = friAb;
-    tot.abShow = tot.ab + friAb;
+    tot.abShow = Math.min(30, tot.ab + friAb);          /* الشهر 30 يوم حتى لو الفترة 31 */
     tot.attShow = (tot.abShow === 0 && tot.inc === 0) ? 'شهر كامل' : 30 - tot.abShow;
   }
   /* إضافي الساعات بالأيام = الساعات × 1.5 ÷ 10، وإضافي الجمع = عدد الجمع × 1.5 */
