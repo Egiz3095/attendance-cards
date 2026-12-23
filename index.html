@@ -612,15 +612,17 @@ function compute(emp, p, co){
     tot.period++; if(!fri) tot.work++;
     const hasS = r && r.s!=null, hasE = r && r.e!=null;
     if(hasS && hasE){
-      let m = r.e - r.s; if(m<=0) m+=1440;
+      let m = r.e - r.s; if(m<=0){ m+=1440; row.night = true; }   /* الانصراف في اليوم التالي */
+      if(m > 14 * 60) row.long = true;                              /* دوام أطول من 14 ساعة يحتاج تأكيد */
       const endAbs = r.s + m;                       /* نهاية الدوام الفعلية بالدقائق */
       /* زحل: بعد 4 م حسب وقت الانصراف. باقي الجهات: ما زاد عن ساعات الدوام (يصلح للورديات الليلية) */
-      let ot = R.start ? Math.max(0, endAbs - W.e) : Math.max(0, m - W.len);
+      const dayShift = r.s < W.e;                    /* بدأ قبل نهاية الدوام الرسمي = دوام نهاري */
+      let ot = (R.start && dayShift) ? Math.max(0, endAbs - W.e) : Math.max(0, m - W.len);
       if(ot && R.otNote && !R.otNote.test(r.note || '')){ row.otSkip = ot; ot = 0; }
       if(R.otRound) ot = Math.floor(ot / R.otRound) * R.otRound;
       if(row.otSkip && R.otRound) row.otSkip = Math.floor(row.otSkip / R.otRound) * R.otRound;
       tot.otSkip += row.otSkip;
-      row.type='ok'; row.mins=m; row.ot=ot; row.late=Math.max(0, r.s - W.s);
+      row.type='ok'; row.mins=m; row.ot=ot; row.late=dayShift ? Math.max(0, r.s - W.s) : 0;
       tot.att++; tot.mins+=m; tot.ot+=ot; tot.late+=row.late; if(fri) tot.otFri+=ot;
       if(fri){ tot.friWork++; tot.friOk++; row.friWork = true; }
     } else if(hasS || hasE){ row.type='inc'; tot.inc++; if(fri){ tot.friWork++; row.friWork = true; } }
@@ -671,6 +673,8 @@ function cardHTML(data, item, p, idx){
     const d=x.d, dc=`<td class="dt"><bdi dir="ltr">${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}</bdi></td>`;
     let note = x.r && x.r.note ? esc(x.r.note) : '';
     if(x.late) note = (note ? note+' · ' : '') + 'تأخير '+x.late+' د';
+    if(x.night) note = (note ? note+' · ' : '') + 'وردية ليلية';
+    if(x.long) note = (note ? note+' · ' : '') + 'دوام طويل يحتاج تأكيد';
     if(x.otSkip) note = (note ? note+' · ' : '') + 'إضافي غير معتمد';
     if(x.friWork && ruleOf(co).friFactor) note = (note ? note+' · ' : '') + 'الجمعة حتى 4 م = يوم ونصف';
     if(x.type==='fri') return `<tr class="fr">${dc}<td class="dy"><span class="pill">الجمعة</span></td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="nt off">إجازة أسبوعية${note?' · '+note:''}</td></tr>`;
@@ -789,7 +793,7 @@ function buildRows(){
   const p = curPeriod(), co = cur.co, cs = coSettings(co);
   rows = employeesIn(cur, p).map(it => {
     const {days, tot} = compute(it.emp, p);
-    const flag = tot.att === 0 ? 'r' : (tot.inc || tot.abShow || !it.info.job || !it.info.id) ? 'w' : 'ok';
+    const flag = tot.att === 0 ? 'r' : (tot.inc || tot.abShow || !it.info.job || !it.info.id || days.some(x => x.long)) ? 'w' : 'ok';
     return {...it, days, tot, flag};
   });
   picked.clear();
@@ -1017,6 +1021,8 @@ function printReport(){
     if(ab.length) ex.push([r, `<span class="tag ab">غياب ${ab.length}</span>`, ab.map(x => dd(x.d)).join('، ')]);
     if(inc.length) ex.push([r, `<span class="tag in">ناقص ${inc.length}</span>`, inc.map(x => `${dd(x.d)} (${x.r.s == null ? 'بدون حضور' : 'بدون انصراف'})`).join('، ')]);
     if(Z && sk.length) ex.push([r, `<span class="tag u">غير معتمد ${num(r.tot.otSkip / 60)} س</span>`, sk.map(x => `${dd(x.d)} (${num(x.otSkip / 60)} س)`).join('، ')]);
+    const lg = r.days.filter(x => x.long);
+    if(lg.length) ex.push([r, `<span class="tag in">دوام طويل ${lg.length}</span>`, lg.map(x => `${dd(x.d)} (${x.r.sRaw.replace(':00:00', ':00')} ← ${x.r.eRaw.replace(':00:00', ':00')}، ${num(x.mins / 60)} س)`).join('، ')]);
     if(!r.info.job || !r.info.id) ex.push([r, '<span class="tag dt">بيانات</span>', [!r.info.job && 'المهنة غير مسجلة', !r.info.id && 'رقم الهوية غير مسجل'].filter(Boolean).join('، ')]);
   }
   const exHead = `<thead><tr><th style="width:26px">م</th><th style="width:28%">الموظف</th><th style="width:14%">النوع</th><th>التفاصيل والتواريخ</th></tr></thead>`;
@@ -1024,7 +1030,7 @@ function printReport(){
   const exPer = 20;
   if(!exRows.length) pages.push(`${head('الاستثناءات قبل الاعتماد')}<div class="note">لا توجد استثناءات: كل الكروت مكتملة ولا يوجد غياب أو بيانات ناقصة${Z ? ' أو إضافي غير معتمد' : ''}.</div>`);
   for(let s = 0; s < exRows.length; s += exPer)
-    pages.push(`${head('الاستثناءات قبل الاعتماد')}${s === 0 ? `<div class="note" style="margin-bottom:8px">راجع هذه الحالات وصحّح ما يلزم في الشيت قبل اعتماد الرواتب. ${Z ? 'الإضافي غير المعتمد هو الوقت بعد 4:00 م في أيام لم تُكتب فيها «إضافي - إنتاج أكثر من 200 م».' : ''}</div>` : ''}<table class="rt">${exHead}<tbody>${exRows.slice(s, s + exPer).join('')}</tbody></table>`);
+    pages.push(`${head('الاستثناءات قبل الاعتماد')}${s === 0 ? `<div class="note" style="margin-bottom:8px">راجع هذه الحالات وصحّح ما يلزم في الشيت قبل اعتماد الرواتب. «دوام طويل» يعني يومًا تجاوز 14 ساعة، وقد يكون صحيحًا أو خطأ في كتابة ص/م. ${Z ? 'الإضافي غير المعتمد هو الوقت بعد 4:00 م في أيام لم تُكتب فيها «إضافي - إنتاج أكثر من 200 م».' : ''}</div>` : ''}<table class="rt">${exHead}<tbody>${exRows.slice(s, s + exPer).join('')}</tbody></table>`);
 
   /* ---------- 4. صفحة الاعتماد ---------- */
   pages.push(`${head('اعتماد التقرير')}
