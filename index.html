@@ -959,6 +959,19 @@ function prevRows(p){
 }
 const dd = d => `<bdi dir="ltr">${d.getDate()}/${d.getMonth() + 1}</bdi>`;
 
+/* تقسيم الصفوف على الصفحات حسب المساحة الفعلية (بالقياس) */
+function fitPages(build, rows){
+  const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden';
+  document.body.appendChild(host); const out = []; let i = 0;
+  const fits = (k) => { host.innerHTML = `<section class="rep">${build(rows.slice(i, i + k), i === 0, i + k >= rows.length)}<div class="ft">x</div></section>`; const s = host.firstChild; return s.scrollHeight <= s.clientHeight + 1; };
+  while(i < rows.length){
+    let lo = 1, hi = rows.length - i, best = 1;
+    while(lo <= hi){ const mid = (lo + hi) >> 1; if(fits(mid)){ best = mid; lo = mid + 1; } else hi = mid - 1; }
+    out.push(build(rows.slice(i, i + best), i === 0, i + best >= rows.length)); i += best;
+  }
+  host.remove(); return out;
+}
+
 function printReport(){
   const p = curPeriod(), co = cur.co, cs = coSettings(co), R = ruleOf(co), Z = !!R.otNote, vr = visibleRows().filter(hasDuty);
   if(!vr.length) return toast('لا يوجد موظفون لهم دوام في هذه الفترة');
@@ -1027,11 +1040,8 @@ function printReport(){
   const th = `<thead><tr><th>م</th><th class="l">الموظف</th><th>رقم الهوية</th><th>الحضور</th><th>الغياب</th><th>ناقص</th><th>إضافي الساعات</th><th>إضافي الجمع</th>${Z ? '<th>معتمد</th><th>غير معتمد</th>' : ''}<th>إجمالي الإضافي</th><th>الحالة</th></tr></thead>`;
   const trs = list.map((r, i) => { const t = r.tot; return `<tr><td>${i + 1}</td><td class="l nm">${esc(r.info.name)}<small>${esc(r.info.job) || 'بدون مهنة'}</small></td><td>${esc(r.info.id)}</td><td class="g">${t.attShow}</td><td class="${t.abShow ? 'r' : ''}">${t.abShow || ''}</td><td class="${t.inc ? 'a' : ''}">${t.inc || ''}</td><td>${cellD(t.otAll, t.otAllDays)}</td><td>${t.friWork ? `${num(t.friDays)} يوم<span class="dv">${t.friWork} جمعة</span>` : ''}</td>${Z ? `<td class="ap">${cellD(t.ot, t.otHrDays)}</td><td class="u">${cellD(t.otSkip, t.otSkipDays)}</td>` : ''}<td class="n">${t.otDays ? num(t.otDays) + ' يوم' : ''}</td><td>${pill(r.flag)}</td></tr>`; });
   const tf = `<tfoot><tr><td></td><td class="l">الإجمالي، ${A.n} موظف</td><td></td><td>${A.full} كامل</td><td>${A.abShow || ''}</td><td>${A.inc || ''}</td><td>${cellD(A.otAll, A.otAllDays)}</td><td>${A.friWork ? `${num(A.friDays)} يوم<span class="dv">${A.friWork} جمعة</span>` : ''}</td>${Z ? `<td>${cellD(A.ot, A.otHrDays)}</td><td>${cellD(A.otSkip, A.otSkipDays)}</td>` : ''}<td>${num(A.otDays)} يوم</td><td></td></tr></tfoot>`;
-  const per = 15;
-  for(let s = 0; s < trs.length; s += per){
-    const last = s + per >= trs.length, pg = Math.floor(s / per) + 1, pc = Math.ceil(trs.length / per);
-    pages.push(`${head('دوام الموظفين')}<h2>جدول الموظفين <small>${pc > 1 ? `جزء ${pg} من ${pc}، ` : ''}مرتب حسب المهنة ثم الاسم</small></h2><table class="tb">${th}<tbody>${trs.slice(s, s + per).join('')}</tbody>${last ? tf : ''}</table>`);
-  }
+  const tPages = fitPages((sl, first, last) => `${head('دوام الموظفين')}<h2>جدول الموظفين <small>مرتب حسب المهنة ثم الاسم</small></h2><table class="tb">${th}<tbody>${sl.join('')}</tbody>${last ? tf : ''}</table>`, trs);
+  pages.push(...tPages);
 
   /* ---------- الاستثناءات (صف لكل موظف) ---------- */
   const chips = (cls, arr) => arr.length ? `<div class="chips ${cls}">${arr.map(x => `<span>${x}</span>`).join('')}</div>` : '';
@@ -1050,10 +1060,8 @@ function printReport(){
   }
   const exTh = `<thead><tr><th class="l" style="width:22%">الموظف</th><th style="width:22%">الغياب</th><th style="width:17%">سجلات ناقصة</th><th>${Z ? 'إضافي غير معتمد' : 'دوام أطول من 14 ساعة'}</th><th style="width:13%">بيانات ناقصة</th></tr></thead>`;
   const intro = `<div class="intro">الحالات التالية تحتاج مراجعة قبل اعتماد الرواتب. صحّح ما يلزم في الشيت ثم أعد إصدار التقرير.${Z ? ' الإضافي غير المعتمد هو الوقت بعد 4:00 م في أيام لم يُكتب فيها «إضافي - إنتاج أكثر من 200 م».' : ' الدوام الأطول من 14 ساعة قد يكون صحيحًا أو خطأ في كتابة ص/م.'}</div>`;
-  const exPer = 9;
   if(!ex.length) pages.push(`${head('الاستثناءات قبل الاعتماد')}<div class="intro">لا توجد استثناءات في هذه الفترة: لا غياب ولا سجلات ناقصة ولا بيانات ناقصة.</div>`);
-  for(let s = 0; s < ex.length; s += exPer)
-    pages.push(`${head('الاستثناءات قبل الاعتماد')}${s === 0 ? intro : ''}<table class="tb ex">${exTh}<tbody>${ex.slice(s, s + exPer).join('')}</tbody></table>`);
+  else pages.push(...fitPages((sl, first) => `${head('الاستثناءات قبل الاعتماد')}${first ? intro : ''}<table class="tb ex">${exTh}<tbody>${sl.join('')}</tbody></table>`, ex));
 
   /* ---------- الاعتماد ---------- */
   pages.push(`${head('اعتماد التقرير')}<div class="ap2"><div>
