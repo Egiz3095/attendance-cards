@@ -364,6 +364,8 @@ tr.fr td.dt{color:var(--red)}
 .sum .u{border-top-color:var(--red);background:#fdf3f2}.sum .u b{color:var(--red)}
 .sum .ap{border-top-color:#1e5c3a;background:#eef6f1}.sum .ap b{color:#1e5c3a}
 .sum+.sum{margin-top:6px}
+.page.tight td.nt{font-size:7pt;line-height:1.15}
+.page.tight tbody td{font-size:8.8pt}
 
 @page{size:A4;margin:0}
 @page land{size:A4 landscape;margin:0}
@@ -698,11 +700,11 @@ function cardHTML(data, item, p, idx){
     const d=x.d, dc=`<td class="dt"><bdi dir="ltr">${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}</bdi></td>`;
     let note = x.r && x.r.note ? esc(x.r.note) : '';
     if(x.late) note = (note ? note+' · ' : '') + 'تأخير '+x.late+' د';
-    if(x.friAb) note = (note ? note+' · ' : '') + 'تُحتسب غياب (وسط أو آخر أيام الغياب)';
+    if(x.friAb) note = (note ? note+' · ' : '') + 'تُحتسب غياب';
     if(x.night) note = (note ? note+' · ' : '') + 'وردية ليلية';
-    if(x.long) note = (note ? note+' · ' : '') + 'دوام طويل يحتاج تأكيد';
+    if(x.long) note = (note ? note+' · ' : '') + 'دوام طويل';
     if(x.otSkip) note = (note ? note+' · ' : '') + 'إضافي غير معتمد';
-    if(x.friWork && ruleOf(co).friFactor) note = (note ? note+' · ' : '') + 'الجمعة حتى 4 م = يوم ونصف';
+    if(x.friWork && ruleOf(co).friFactor) note = (note ? note+' · ' : '') + 'جمعة = يوم ونصف';
     if(x.type==='fri') return `<tr class="fr">${dc}<td class="dy"><span class="pill">الجمعة</span></td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td class="nt off">إجازة أسبوعية${note?' · '+note:''}</td></tr>`;
     const dy = `<td class="dy">${DAYS[d.getDay()]}</td>`;
     if(x.type==='ok') return `<tr${x.fri?' class="fr"':''}>${dc}${dy}<td class="tin">${clock(x.r.s)}</td><td class="tout">${clock(x.r.e)}</td><td class="hrs">${hm(x.mins)}</td><td class="ot">${x.ot?hm(x.ot):''}</td><td class="nt">${note}</td></tr>`;
@@ -916,7 +918,7 @@ function openPreview(key){
   pvKey = key; const vr = visibleRows(), i = vr.findIndex(r => r.emp.key === key), r = vr[i];
   if(!r) return;
   const p = curPeriod();
-  $('#pvs').innerHTML = cardHTML(cur, r, p, rows.indexOf(r));
+  $('#pvs').innerHTML = fitCards(cardHTML(cur, r, p, rows.indexOf(r)));
   $('#pvName').textContent = r.info.name;
   $('#pvSub').textContent = `${i + 1} من ${vr.length}، ${r.info.job || 'بدون مهنة'}`;
   $('#pvPrev').disabled = i <= 0; $('#pvNext').disabled = i >= vr.length - 1;
@@ -935,6 +937,19 @@ function fitPreview(){
 
 /* ---------- الطباعة والتصدير ---------- */
 function waitImgs(el){ return Promise.all([...el.querySelectorAll('img')].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; }))); }
+/* لو الملاحظات طويلة والكرت زاد عن صفحة: نصغّر ارتفاع الصفوف وخط الملاحظات لحد ما يدخل في صفحة واحدة */
+function fitCards(html){
+  const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden';
+  host.innerHTML = html; document.body.appendChild(host);
+  host.querySelectorAll('.page').forEach(pg => {
+    let rh = parseFloat(pg.style.getPropertyValue('--rh')) || 24, n = 0;
+    while(pg.scrollHeight > pg.clientHeight + 1 && n++ < 40){
+      if(n === 1) pg.classList.add('tight');
+      rh = Math.max(14, rh - 0.5); pg.style.setProperty('--rh', rh + 'px');
+    }
+  });
+  const out = host.innerHTML; host.remove(); return out;
+}
 /* الموظف اللي اسمه موجود بدون أي دوام في الفترة ما بيطلعش في الطباعة */
 const hasDuty = r => (r.tot.att + r.tot.inc) > 0;
 function printCards(list){
@@ -942,7 +957,7 @@ function printCards(list){
   if(!list.length) return toast(all ? 'لا يوجد دوام مسجل لهذا الموظف في الفترة، فلا يوجد كرت للطباعة' : 'لا توجد كروت للطباعة');
   if(all > list.length) toast(`تم استبعاد ${all - list.length} موظف بدون أي دوام من الطباعة`);
   const p = curPeriod();
-  $('#print').innerHTML = list.map(r => cardHTML(cur, r, p, rows.indexOf(r))).join('');
+  $('#print').innerHTML = fitCards(list.map(r => cardHTML(cur, r, p, rows.indexOf(r))).join(''));
   waitImgs($('#print')).then(() => window.print());
 }
 /* ================= تقرير الجهة ================= */
